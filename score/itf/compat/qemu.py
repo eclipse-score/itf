@@ -35,7 +35,7 @@ def _target_document(config_file: str, kernel=None, rootfs=None, disk=None, *, i
         }
         capabilities["endpoint"] = "qemu.endpoint"
         capabilities["credentials"] = "qemu.credentials"
-        goals.append("platform.up")
+        goals.append({"state": "platform.up", "by": "qemu.start"})
         after = "platform.up"
     else:
         packs["net"] = "score.itf.packs.net.plugin"
@@ -61,6 +61,7 @@ def _target_document(config_file: str, kernel=None, rootfs=None, disk=None, *, i
             {
                 "shell": "ssh.shell",
                 "command": "ssh.exec",
+                "legacy_command": "local.qemu_command",
                 "process": "ssh.process",
                 "files": "ssh.files",
                 "ping": "ping.pinger",
@@ -72,6 +73,9 @@ def _target_document(config_file: str, kernel=None, rootfs=None, disk=None, *, i
         relations = []
     return yaml.safe_dump(
         {
+            "policies": [str(Path(__file__).resolve().parent / "targets" / "legacy_command.py")]
+            if include_roles
+            else [],
             "packs": packs,
             "capabilities": capabilities,
             "goals": goals,

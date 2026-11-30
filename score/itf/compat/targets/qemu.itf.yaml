@@ -12,6 +12,8 @@
 # *******************************************************************************
 # The original qemu_plugin as a target file: the machine from --qemu-config/--qemu-kernel/--qemu-rootfs/
 # --qemu-disk, reached over SSH. Bring-up reaches what the old pre-test checks did: ping, SSH.
+policies:
+  - legacy_command.py
 packs:
   ping: score.itf.packs.ping.plugin
   qemu: score.itf.packs.qemu.plugin
@@ -32,6 +34,9 @@ capabilities:
       n_retries: 60
       retry_interval: 2.0
   command: ssh.exec
+  # Target.execute as the original QEMU target ran it, which is not an exec.command: stdout only, 180 s,
+  # -1 on timeout (legacy.qemu.command, targets/legacy_command.py).
+  legacy_command: local.qemu_command
   process: ssh.process
   files: ssh.files
   ping: ping.pinger

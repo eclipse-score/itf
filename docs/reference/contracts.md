@@ -235,7 +235,7 @@ The simplest way to act on a target: hand over a command line, get back what hap
 
 ### Members
 
-- `exec(command: str, timeout: float = 30.0) -> tuple[int, bytes]` (required): Returns the exit code and the output as bytes, stdout followed by stderr. A nonzero exit is returned, never raised. Timeout enforcement is factory-specific: implementations that can cancel a running command raise TimeoutError when the requested limit expires; callers must not rely on portable timeout enforcement.
+- `exec(command: str, timeout: float | None = 30.0) -> tuple[int, bytes]` (required): Returns the exit code and the output as bytes, stdout followed by stderr. A nonzero exit is returned, never raised. Passing None removes the execution time limit; connection or command startup may still have a separate timeout. Timeout enforcement is factory-specific: implementations that can cancel a running command raise TimeoutError when the requested limit expires; callers must not rely on portable timeout enforcement.
 
 ### Guarantees
 
@@ -278,8 +278,8 @@ Everything the console prints is kept in a bounded buffer from the moment it ope
 - `write(text: str) -> None` (required): Sends one line of text (a newline is appended). Raises RuntimeError when not open.
 - `mark() -> int` (required): A cursor for lines() and wait_for(); only lines received after this call count.
 - `lines(since: int = 0) -> list[str]` (required): The recorded lines, from the cursor `since` (default: everything still buffered).
-- `wait_for(pattern: str, timeout: float = 30.0, *, since: int | None = None, regex: bool = False) -> str | None` (required): The first line containing (or matching) the pattern after `since` (default now), or None on timeout.
-- `run(command: str, timeout: float = 30.0) -> tuple[int, str]` (required): Runs a shell command on the console; returns exit code and output without echo or marker.
+- `wait_for(pattern: str, timeout: float | None = 30.0, *, since: int | None = None, regex: bool = False) -> str | None` (required): The first matching line after `since` (default now), or None on timeout or close. None timeout waits without a deadline.
+- `run(command: str, timeout: float | None = 30.0) -> tuple[int, str]` (required): Runs a shell command on the console; returns exit code and output without echo or marker. None timeout waits without a deadline.
 
 ### Guarantees
 
@@ -354,8 +354,8 @@ A connected session (for example SSH) offering the original `Ssh` methods: outpu
 
 ### Members
 
-- `execute_command_output(cmd: str, timeout: float = 30, max_exec_time: float = 180, logger_in=None, verbose: bool = True, separate_stderr: bool = True) -> tuple[int, list[str], list[str]]` (required): Returns the exit code, the stdout lines and the stderr lines, each line keeping its newline; stderr is merged into stdout unless separate_stderr. The exit code is -1 when the command exceeds max_exec_time.
-- `execute_command(cmd: str, timeout: float = 30, max_exec_time: float = 180, logger_in=None, verbose: bool = True) -> int` (required): Returns the exit code; never raises on a nonzero exit.
+- `execute_command_output(cmd: str, timeout: float = 30, max_exec_time: float | None = 180, logger_in=None, verbose: bool = True, separate_stderr: bool = True) -> tuple[int, list[str], list[str]]` (required): Returns the exit code, the stdout lines and the stderr lines, each line keeping its newline; stderr is merged into stdout unless separate_stderr. The exit code is -1 when the command exceeds max_exec_time. None removes the execution limit; timeout still bounds command startup.
+- `execute_command(cmd: str, timeout: float = 30, max_exec_time: float | None = 180, logger_in=None, verbose: bool = True) -> int` (required): Returns the exit code; never raises on a nonzero exit.
 
 ### Guarantees
 

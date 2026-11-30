@@ -161,7 +161,7 @@ class Ssh:
         self,
         cmd: str,
         timeout: float = 30,
-        max_exec_time: float = 180,
+        max_exec_time: float | None = 180,
         logger_in: logging.Logger | None = None,
         verbose: bool = True,
         separate_stderr: bool = True,
@@ -180,7 +180,7 @@ class Ssh:
         self,
         cmd: str,
         timeout: float = 30,
-        max_exec_time: float = 180,
+        max_exec_time: float | None = 180,
         logger_in: logging.Logger | None = None,
         verbose: bool = True,
     ) -> int:

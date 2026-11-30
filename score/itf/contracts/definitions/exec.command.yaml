@@ -23,10 +23,11 @@ contracts:
       keeps one session. Prefer a child shell (`sh -c '...'`) when a command must not affect the session.
     members:
       - name: exec
-        signature: "(command: str, timeout: float = 30.0) -> tuple[int, bytes]"
+        signature: "(command: str, timeout: float | None = 30.0) -> tuple[int, bytes]"
         semantics: >
           Returns the exit code and the output as bytes, stdout followed by stderr. A nonzero exit is returned,
-          never raised. Timeout enforcement is factory-specific: implementations that can cancel a running command
+          never raised. Passing None removes the execution time limit; connection or command startup may still
+          have a separate timeout. Timeout enforcement is factory-specific: implementations that can cancel a running command
           raise TimeoutError when the requested limit expires; callers must not rely on portable timeout enforcement.
     guarantees:
       - A nonzero exit code is returned, not raised.

@@ -100,7 +100,7 @@ def execute_command_output(
     command: str,
     *,
     timeout: float = 30.0,
-    max_exec_time: float = 180.0,
+    max_exec_time: float | None = 180.0,
     logger_in: logging.Logger | None = None,
     log: bool = True,
     separate_stderr: bool = True,
@@ -115,6 +115,8 @@ def execute_command_output(
     )
     try:
         if exception:
+            if max_exec_time is None:
+                raise exception
             logger_in.error("Command '%s' did not finish within %s seconds", command, max_exec_time)
             return -1, stdout_lines, stderr_lines
         return stdout.channel.recv_exit_status(), stdout_lines, stderr_lines
@@ -170,7 +172,7 @@ def _read_output_with_timeout(
     channel.set_combine_stderr(not separate_stderr)
 
     start_time = time.time()
-    deadline = start_time + max_exec_time
+    deadline = None if max_exec_time is None else start_time + max_exec_time
     channel.settimeout(0.5)
 
     stdout_lines = []
@@ -199,7 +201,7 @@ def _read_output_with_timeout(
     try:
         while True:
             now = time.time()
-            if now > deadline:
+            if deadline is not None and now > deadline:
                 raise TimeoutError(f"Command did not finish within {max_exec_time} seconds")
 
             did_read = False
@@ -221,12 +223,12 @@ def _read_output_with_timeout(
                 # The remote process has exited, but output may still be buffered
                 # in the SSH transport.  Keep draining until recv() returns empty
                 # bytes (true EOF) to avoid truncating large outputs.
-                remaining = deadline - now
-                wait_after_exit = 0 if remaining <= 0 else min(0.5, remaining)
+                remaining = None if deadline is None else deadline - now
+                wait_after_exit = 0.5 if remaining is None else max(0, min(0.5, remaining))
                 try:
                     select.select([channel], [], [], wait_after_exit)
                 except Exception:
-                    time.sleep(min(0.05, remaining if remaining > 0 else 0))
+                    time.sleep(0.05 if remaining is None else min(0.05, max(remaining, 0)))
 
                 drained = False
                 if channel.recv_ready():
@@ -247,15 +249,15 @@ def _read_output_with_timeout(
 
             # Avoid busy-waiting. Paramiko Channel supports fileno() on POSIX, so we can
             # use select() to wait for activity up to a small slice of the remaining time.
-            remaining = deadline - now
-            if remaining <= 0:
+            remaining = None if deadline is None else deadline - now
+            if remaining is not None and remaining <= 0:
                 continue
-            wait = min(0.5, remaining)
+            wait = 0.5 if remaining is None else min(0.5, remaining)
             try:
                 select.select([channel], [], [], wait)
             except Exception:
                 # Fallback: channel may not be selectable on some platforms.
-                time.sleep(min(0.05, remaining))
+                time.sleep(0.05 if remaining is None else min(0.05, remaining))
     except Exception as ex:
         if raw_output:
             return b"".join(stdout_bytes), b"".join(stderr_bytes), ex

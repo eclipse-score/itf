@@ -179,6 +179,15 @@ def test_ssh_exec_uses_its_timeout_and_raises_on_timeout():
     execute_command_output.assert_called_once_with("sleep 5", timeout=1, max_exec_time=1, separate_stderr=False)
 
 
+def test_ssh_exec_unlimited_keeps_startup_bounded(connections):
+    ssh = Ssh("target")
+    ssh.connect()
+    assert SshExec(ssh).exec("cmd", timeout=None) == (5, "\ufffdout\nerr\n".encode())
+    execute = Mock(return_value=(0, ["ok"], []))
+    assert SshExec(SimpleNamespace(execute_command_output=execute)).exec("cmd", timeout=None) == (0, b"ok")
+    execute.assert_called_once_with("cmd", timeout=30.0, max_exec_time=None, separate_stderr=False)
+
+
 def test_entering_reuses_a_session_an_action_opened(connections):
     ssh = Ssh("target")
     ssh.connect()

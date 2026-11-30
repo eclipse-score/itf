@@ -17,7 +17,7 @@ own target file can use too:
 
 | Original | Role |
 |---|---|
-| `execute` | `command` |
+| `execute` | `command`; on QEMU `legacy_command` when the target file selects it |
 | `execute_async`, `wrap_exec` | `process` |
 | `upload`, `download` | `files` |
 | `restart` | `platform` |
@@ -126,7 +126,8 @@ class DockerTarget(LegacyTarget):
     def execute(self, command: str):
         from docker.models.containers import ExecResult
 
-        return ExecResult(*super().execute(command))
+        # The original exec_run had no deadline.
+        return ExecResult(*self._role("command").exec(command, timeout=None))
 
     def __getattr__(self, name):
         try:
@@ -170,6 +171,12 @@ class QemuTarget(LegacyTarget):
     @property
     def guest_panicked(self) -> bool:
         return self._role("platform").guest_panicked
+
+    def execute(self, command: str):
+        # The original QEMU execute diverges from exec.command (stdout only, -1 on timeout): the shipped target files
+        # select it as `legacy_command` (targets/legacy_command.py); a project's own target file uses `command`.
+        role = "legacy_command" if self.handle.has("legacy_command") else "command"
+        return self._role(role).exec(command)
 
     def restart(self) -> None:
         """Power-cycle the same machine, as before: its disk and every role are kept, the SSH session reconnects."""

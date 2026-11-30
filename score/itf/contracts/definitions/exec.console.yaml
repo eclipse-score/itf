@@ -41,11 +41,11 @@ contracts:
         signature: "(since: int = 0) -> list[str]"
         semantics: "The recorded lines, from the cursor `since` (default: everything still buffered)."
       - name: wait_for
-        signature: "(pattern: str, timeout: float = 30.0, *, since: int | None = None, regex: bool = False) -> str | None"
-        semantics: The first line containing (or matching) the pattern after `since` (default now), or None on timeout.
+        signature: "(pattern: str, timeout: float | None = 30.0, *, since: int | None = None, regex: bool = False) -> str | None"
+        semantics: The first matching line after `since` (default now), or None on timeout or close. None timeout waits without a deadline.
       - name: run
-        signature: "(command: str, timeout: float = 30.0) -> tuple[int, str]"
-        semantics: Runs a shell command on the console; returns exit code and output without echo or marker.
+        signature: "(command: str, timeout: float | None = 30.0) -> tuple[int, str]"
+        semantics: Runs a shell command on the console; returns exit code and output without echo or marker. None timeout waits without a deadline.
     guarantees:
       - Output printed since the console opened is recorded, not only output after the first read.
       - lines(since=mark) returns only lines received after the mark was taken.

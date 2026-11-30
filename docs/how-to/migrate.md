@@ -32,7 +32,7 @@ says so once, with an `ItfCompatibilityWarning` naming the original plugins it u
 
 | Original `Target` method | Role of the target file it uses |
 |---|---|
-| `execute` | `command` |
+| `execute` | `command`; on QEMU `legacy_command` when the target file selects it |
 | `execute_async`, `wrap_exec` | `process` |
 | `upload`, `download` | `files` |
 | `restart` | `platform` |
@@ -40,6 +40,20 @@ says so once, with an `ItfCompatibilityWarning` naming the original plugins it u
 
 A project's own target file serves the original methods when it uses these role names: pass `--itf-target` beside
 the original plugin labels and the old tests run on it, before any of them changes.
+
+The original targets' `execute` diverged. Docker's (`container.exec_run`) is `docker.exec` without a deadline, so
+`DockerTarget.execute` calls its `command` role with `timeout=None`. QEMU's is not an `exec.command`, so the shipped
+QEMU target files select it as a role of its own, `legacy_command` (`score/itf/compat/targets/legacy_command.py`):
+
+| | `exec.command` | original QEMU `execute` (`legacy.qemu.command`) |
+|---|---|---|
+| output | stdout and stderr | stdout only |
+| limit | the caller's `timeout` | 30 s to start over SSH, 180 s to run |
+| too long | raises TimeoutError | exit code -1, no exception |
+
+`command` stays a plain `exec.command` for every other part. A project's own QEMU target file without
+`legacy_command` serves `execute` from its `command` role. Native `command.exec` defaults to 30 seconds; pass
+`timeout=None` to remove the deadline.
 
 ## Architecture Before and After
 

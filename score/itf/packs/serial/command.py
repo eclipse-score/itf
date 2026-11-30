@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 class ConsoleLike(Protocol):
     __contract__ = "exec.console"
 
-    def run(self, command: str, timeout: float = 30.0) -> tuple[int, str]: ...
+    def run(self, command: str, timeout: float | None = 30.0) -> tuple[int, str]: ...
 
 
 def _short(text: str, limit: int = 200) -> str:
@@ -39,7 +39,7 @@ class SerialExec:
     def __init__(self, console: ConsoleLike):
         self.console = console
 
-    def exec(self, command: str, timeout: float = 30.0) -> tuple[int, bytes]:
+    def exec(self, command: str, timeout: float | None = 30.0) -> tuple[int, bytes]:
         logger.debug("serial exec: sending %s", command)
         code, output = self.console.run(command, timeout)
         logger.debug("serial exec: output %s", _short(output))

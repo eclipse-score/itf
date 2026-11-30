@@ -198,6 +198,20 @@ def test_console_records_lines_and_runs_commands():
     assert not console.is_open()
 
 
+def test_console_unlimited_wait_and_close():
+    platform = _Platform()
+    console = QemuConsole(platform)
+    console.open()
+    assert console.run("echo hello", timeout=None)[0] == 0
+    result = []
+    waiter = threading.Thread(target=lambda: result.append(console.wait_for("never", timeout=None)))
+    waiter.start()
+    console.close()
+    waiter.join(timeout=2)
+    assert not waiter.is_alive()
+    assert result == [None]
+
+
 def test_console_wait_for_times_out_with_none():
     console = QemuConsole(_Platform())
     console.open()

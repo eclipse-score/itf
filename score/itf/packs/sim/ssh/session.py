@@ -63,7 +63,7 @@ class SimSession:
         self,
         cmd: str,
         timeout: float = 30,
-        max_exec_time: float = 180,
+        max_exec_time: float | None = 180,
         logger_in=None,
         verbose: bool = True,
         separate_stderr: bool = True,
@@ -74,6 +74,6 @@ class SimSession:
         return 0, output.decode("utf-8").splitlines(keepends=True), []
 
     def execute_command(
-        self, cmd: str, timeout: float = 30, max_exec_time: float = 180, logger_in=None, verbose: bool = True
+        self, cmd: str, timeout: float = 30, max_exec_time: float | None = 180, logger_in=None, verbose: bool = True
     ) -> int:
         return self.execute_command_output(cmd, timeout, max_exec_time, logger_in, verbose)[0]

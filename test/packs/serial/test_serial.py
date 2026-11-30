@@ -188,4 +188,16 @@ def test_serial_exec_view_reuses_the_console():
     assert runner.console is console
     assert runner.exec("pidin info", timeout=2) == (0, b"QNX 8.0")
     assert runner.exec("false", timeout=2) == (1, b"")
+    assert runner.exec("pidin info", timeout=None) == (0, b"QNX 8.0")
     console.close()
+
+
+def test_unlimited_wait_stops_on_close():
+    console = opened(FakePort())
+    result = []
+    waiter = threading.Thread(target=lambda: result.append(console.wait_for("never", timeout=None)))
+    waiter.start()
+    console.close()
+    waiter.join(timeout=2)
+    assert not waiter.is_alive()
+    assert result == [None]

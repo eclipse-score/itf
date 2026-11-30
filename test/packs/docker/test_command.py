@@ -70,3 +70,22 @@ def test_docker_exec_stops_only_its_command_when_timeout_expires(monkeypatch):
         DockerExec(object()).exec("sleep 5", timeout=0.01)
 
     assert process.stopped
+
+
+@pytest.mark.parametrize("timeout", [None, 30.0])
+def test_docker_exec_forwards_unlimited_and_default_timeouts(monkeypatch, timeout):
+    process = CompletedProcess()
+    monkeypatch.setattr(docker_process.DockerProcess, "spawn", lambda *args, **kwargs: process)
+    runner = DockerExec(object())
+    assert (runner.exec("cmd", timeout=None) if timeout is None else runner.exec("cmd")) == (7, b"out\x00\xff")
+    assert process.timeout == timeout
+
+
+def test_docker_process_wait_without_deadline(monkeypatch):
+    states = iter([True, True, False])
+    process = docker_process.DockerAsyncProcess(None, "id", 1, None, [], bytearray())
+    process._output_thread = type("Thread", (), {"join": lambda self: None})()
+    monkeypatch.setattr(process, "is_running", lambda: next(states))
+    monkeypatch.setattr(process, "get_exit_code", lambda: 7)
+    monkeypatch.setattr(docker_process.time, "sleep", lambda _: None)
+    assert process.wait(None) == 7

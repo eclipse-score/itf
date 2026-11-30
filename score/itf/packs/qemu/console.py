@@ -81,24 +81,24 @@ class QemuConsole:
             return list(self._lines[since:])
 
     def wait_for(
-        self, pattern: str, timeout: float = 30.0, *, since: int | None = None, regex: bool = False
+        self, pattern: str, timeout: float | None = 30.0, *, since: int | None = None, regex: bool = False
     ) -> str | None:
         start = self.mark() if since is None else since
-        deadline = time.monotonic() + timeout
+        deadline = None if timeout is None else time.monotonic() + timeout
         while True:
             for line in self.lines(start):
                 if re.search(pattern, line) if regex else pattern in line:
                     return line
-            if time.monotonic() >= deadline:
+            if not self.is_open() or (deadline is not None and time.monotonic() >= deadline):
                 return None
             time.sleep(0.1)
 
-    def run(self, command: str, timeout: float = 30.0) -> tuple[int, str]:
+    def run(self, command: str, timeout: float | None = 30.0) -> tuple[int, str]:
         marker = f"ITF_DONE_{os.urandom(4).hex()}"
         start = self.mark()
         self.write(f"{command}; printf '\\n{marker}=%s\\n' $?")
         line = self.wait_for(rf"{marker}=(\d+)", timeout, since=start, regex=True)
         if line is None:
             raise TimeoutError(f"console command did not finish within {timeout}s: {command}")
-        output = [l for l in self.lines(start) if marker not in l and l.strip() != command.strip()]
+        output = [entry for entry in self.lines(start) if marker not in entry and entry.strip() != command.strip()]
         return int(re.search(rf"{marker}=(\d+)", line).group(1)), "\n".join(output)

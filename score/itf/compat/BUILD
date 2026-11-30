@@ -68,7 +68,7 @@ TARGETS = {
 [itf_target(
     name = name,
     src = "targets/{}{}.itf.yaml".format(kind, suffix),
-    srcs = ["targets/policy.py"],
+    srcs = ["targets/policy.py"] + (["targets/legacy_command.py"] if kind == "qemu" else []),
     data = glob(["targets/*.itf.yaml"]),
     packs = PACKS[kind] + (["//score/itf/packs/dlt"] if suffix.endswith("_dlt") else []),
 ) for name, (kind, suffix) in TARGETS.items()]
