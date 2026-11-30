@@ -53,8 +53,11 @@ class LegacyTarget(Target, Facade):
 
     _role = Facade.role
 
+    # The original `execute` had no timeout argument: 180 s over SSH (QEMU), unbounded on Docker.
+    EXECUTE_TIMEOUT_S = 180.0
+
     def execute(self, command: str):
-        return self._role("command").exec(command)
+        return self._role("command").exec(command, timeout=self.EXECUTE_TIMEOUT_S)
 
     def execute_async(self, binary_path, args=None, cwd="/", **kwargs):
         return self._role("process").spawn(binary_path, args=args, cwd=cwd, **kwargs)
@@ -114,6 +117,8 @@ class LegacyTarget(Target, Facade):
 
 class DockerTarget(LegacyTarget):
     """The original docker target: also `container`, `get_ip`, `get_gateway`, and the container's own attributes."""
+
+    EXECUTE_TIMEOUT_S = float("inf")
 
     @property
     def container(self):
