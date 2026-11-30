@@ -53,10 +53,10 @@ class DockerAsyncProcess(AsyncProcess):
     def get_exit_code(self) -> int:
         return self._inspect()["ExitCode"]
 
-    def wait(self, timeout_s: float = 15) -> int:
-        deadline = time.monotonic() + timeout_s
+    def wait(self, timeout_s: float | None = 15) -> int:
+        deadline = None if timeout_s is None else time.monotonic() + timeout_s
         while self.is_running():
-            if time.monotonic() > deadline:
+            if deadline is not None and time.monotonic() > deadline:
                 raise _DockerProcessTimeout(
                     f"Waiting for process with PID [{self._pid}] to terminate timed out after {timeout_s} seconds"
                 )

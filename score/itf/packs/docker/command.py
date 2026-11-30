@@ -41,7 +41,7 @@ class DockerExec:
     def __init__(self, platform: Platform):
         self.platform = platform
 
-    def exec(self, command: str, timeout: float = 30.0) -> tuple[int, bytes]:
+    def exec(self, command: str, timeout: float | None = 30.0) -> tuple[int, bytes]:
         from .process import DockerProcess, _DockerProcessTimeout
 
         logger.debug("docker exec: sending %s", command)

@@ -19,6 +19,7 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
+from unittest.mock import Mock
 
 from score.itf.compat import legacy
 from score.itf.compat.legacy import LegacyTarget, QemuTarget
@@ -64,16 +65,58 @@ def test_the_original_target_is_a_facade_with_the_original_capabilities():
         target.restart()
 
 
-def test_docker_target_execute_preserves_docker_exec_result():
+def test_docker_target_execute_preserves_docker_exec_result_without_a_deadline():
     from docker.models.containers import ExecResult
 
-    target = legacy.DockerTarget(Handle(command=Command()))
+    command = Mock()
+    command.exec.return_value = (0, b"ran ls")
+    target = legacy.DockerTarget(Handle(command=command))
 
     result = target.execute("ls")
 
     assert isinstance(result, ExecResult)
     assert result.exit_code == 0
     assert result.output == b"ran ls"
+    command.exec.assert_called_once_with("ls", timeout=None)
+
+
+def test_qemu_execute_uses_the_legacy_command_role_when_selected():
+    selected, command = Mock(), Mock()
+    selected.exec.return_value = (0, b"legacy")
+    assert QemuTarget(Handle(legacy_command=selected, command=command)).execute("ls") == (0, b"legacy")
+    selected.exec.assert_called_once_with("ls")
+    command.exec.assert_not_called()
+
+
+def test_qemu_without_legacy_command_uses_the_selected_command_even_with_a_shell():
+    command, shell = Mock(), Mock()
+    command.exec.return_value = (3, b"selected")
+    assert QemuTarget(Handle(command=command, shell=shell)).execute("ls") == (3, b"selected")
+    command.exec.assert_called_once_with("ls")
+    shell.execute_command_output.assert_not_called()
+
+
+@pytest.mark.parametrize("code", [0, -1])
+def test_qemu_legacy_command_keeps_stdout_limits_and_minus_one(code):
+    from score.itf.compat.targets.legacy_command import qemu_command
+
+    shell = Mock()
+    shell.execute_command_output.return_value = (code, ["out\n", "more"], ["err"])
+    assert qemu_command(shell).exec("ls") == (code, b"out\nmore")
+    shell.execute_command_output.assert_called_once_with("ls", timeout=30, max_exec_time=180)
+
+
+@pytest.mark.parametrize("target_file", ["qemu.itf.yaml", "qemu_dlt.itf.yaml"])
+def test_shipped_qemu_targets_select_the_legacy_command(tmp_path, monkeypatch, target_file):
+    monkeypatch.setenv("LEGACY_QEMU_CONFIG", str(tmp_path / "qemu.json"))
+    session = ItfSession(
+        target=Path(legacy.__file__).parent / "targets" / target_file, plan_only=True, artifacts="none"
+    ).resolve()
+    try:
+        nodes = {node.name: node.provider for node in session.target_plan.nodes}
+        assert nodes["legacy_command"] == "local.qemu_command"
+    finally:
+        session.close()
 
 
 def test_docker_target_preserves_its_docker_network_object():
@@ -527,6 +570,30 @@ def test_legacy_qemu_targets_allow_time_for_emulated_ssh_startup(tmp_path, monke
         session.close()
 
 
+@pytest.mark.parametrize("kernel", [None, "kernel.ifs"])
+def test_inline_qemu_target_resolves_legacy_command(tmp_path, kernel):
+    from score.itf.compat.qemu import _target_document
+
+    config = tmp_path / "qemu.json"
+    config.write_text(
+        json.dumps(
+            {
+                "networks": [{"name": "lo", "ip_address": "127.0.0.1", "gateway": "127.0.0.1"}],
+                "ssh_port": 2222,
+                "qemu_num_cores": 2,
+                "qemu_ram_size": "1G",
+            }
+        )
+    )
+    target = _target_document(str(config), kernel=kernel, include_roles=True)
+    session = ItfSession(target=target, plan_only=True, artifacts="none").resolve()
+    try:
+        nodes = {node.name: node.provider for node in session.target_plan.nodes}
+        assert nodes["legacy_command"] == "local.qemu_command"
+    finally:
+        session.close()
+
+
 def test_qemu_restart_keeps_the_roles_and_reconnects_the_session(tmp_path, monkeypatch):
     from score.itf.packs.qemu.platform import QemuPlatform
     from score.itf.packs.ssh import client, steps
@@ -570,13 +637,17 @@ def test_qemu_restart_keeps_the_roles_and_reconnects_the_session(tmp_path, monke
     monkeypatch.delenv("LEGACY_QEMU_DISK", raising=False)
     session = ItfSession(
         target=Path(legacy.__file__).parent / "targets" / "qemu.itf.yaml",
-        overrides=["policies: []"],
         artifacts="none",
     ).resolve()
     try:
         session.bring_up()
         roles = ("platform", "endpoint", "credentials", "shell", "command", "process", "files")
         before = {name: session.target.get(name) for name in roles}
+
+        execute = Mock(return_value=(0, ["guest output"], ["ignored"]))
+        monkeypatch.setattr(session.target.shell, "execute_command_output", execute)
+        assert QemuTarget(session.target).execute("hello") == (0, b"guest output")
+        execute.assert_called_once_with("hello", timeout=30, max_exec_time=180)
 
         QemuTarget(session.target).restart()
 

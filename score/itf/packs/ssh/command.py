@@ -29,7 +29,7 @@ class Shell(Protocol):
     __contract__ = "exec.shell"
 
     def execute_command_output(
-        self, cmd: str, timeout: float = 30, max_exec_time: float = 180
+        self, cmd: str, timeout: float = 30, max_exec_time: float | None = 180
     ) -> tuple[int, list[str], list[str]]: ...
     def execute_command(self, cmd: str, timeout: float = 30) -> int: ...
     def get_paramiko_client(self) -> paramiko.SSHClient: ...
@@ -41,9 +41,9 @@ class SshExec:
     def __init__(self, shell: Shell):
         self.shell = shell
 
-    def exec(self, command: str, timeout: float = 30.0) -> tuple[int, bytes]:
+    def exec(self, command: str, timeout: float | None = 30.0) -> tuple[int, bytes]:
         code, lines, _ = self.shell.execute_command_output(
-            command, timeout=timeout, max_exec_time=timeout, separate_stderr=False
+            command, timeout=30.0 if timeout is None else timeout, max_exec_time=timeout, separate_stderr=False
         )
         if code == -1:
             raise TimeoutError(f"SSH command did not finish within {timeout} seconds")

@@ -146,24 +146,24 @@ class SerialConsole:
             return self._since(since)
 
     def wait_for(
-        self, pattern: str, timeout: float = 30.0, *, since: int | None = None, regex: bool = False
+        self, pattern: str, timeout: float | None = 30.0, *, since: int | None = None, regex: bool = False
     ) -> str | None:
         """The first matching line received after `since` (default: now), or None on timeout."""
         matches = re.compile(pattern).search if regex else (lambda line: pattern in line)
         cursor = self.mark() if since is None else since
-        deadline = time.monotonic() + timeout
+        deadline = None if timeout is None else time.monotonic() + timeout
         with self._cond:
             while True:
                 for line in self._since(cursor):
                     if matches(line):
                         return line
                 cursor = max(cursor, self._count)
-                remaining = deadline - time.monotonic()
-                if remaining <= 0 or not self.is_open():
+                remaining = None if deadline is None else deadline - time.monotonic()
+                if (remaining is not None and remaining <= 0) or not self.is_open():
                     return None
                 self._cond.wait(remaining)
 
-    def run(self, command: str, timeout: float = 30.0) -> tuple[int, str]:
+    def run(self, command: str, timeout: float | None = 30.0) -> tuple[int, str]:
         """Run a shell command on the console; return (exit code, output without echo/marker)."""
         marker = f"ITF_DONE_{next(self._markers)}"
         start = self.mark()
@@ -180,6 +180,8 @@ class SerialConsole:
     def close(self) -> None:
         self._stop.set()
         thread, self._thread = self._thread, None
+        with self._cond:
+            self._cond.notify_all()
         try:
             if thread is not None:
                 thread.join(timeout=self.stop_timeout)

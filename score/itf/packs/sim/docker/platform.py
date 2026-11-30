@@ -77,7 +77,7 @@ class SimExec:
     def __init__(self, platform: Platform):
         self.platform = platform
 
-    def exec(self, command: str, timeout: float = 30.0) -> tuple[int, bytes]:
+    def exec(self, command: str, timeout: float | None = 30.0) -> tuple[int, bytes]:
         if not self.platform.running:
             raise RuntimeError("simulated platform is not running")
         output = self.platform.exec(command)

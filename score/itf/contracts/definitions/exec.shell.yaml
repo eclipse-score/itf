@@ -23,13 +23,13 @@ contracts:
       of one shell. The session is opened by the state `shell.open`.
     members:
       - name: execute_command_output
-        signature: "(cmd: str, timeout: float = 30, max_exec_time: float = 180, logger_in=None, verbose: bool = True, separate_stderr: bool = True) -> tuple[int, list[str], list[str]]"
+        signature: "(cmd: str, timeout: float = 30, max_exec_time: float | None = 180, logger_in=None, verbose: bool = True, separate_stderr: bool = True) -> tuple[int, list[str], list[str]]"
         semantics: >
           Returns the exit code, the stdout lines and the stderr lines, each line keeping its newline;
           stderr is merged into stdout unless separate_stderr. The exit code is -1 when the command
-          exceeds max_exec_time.
+          exceeds max_exec_time. None removes the execution limit; timeout still bounds command startup.
       - name: execute_command
-        signature: "(cmd: str, timeout: float = 30, max_exec_time: float = 180, logger_in=None, verbose: bool = True) -> int"
+        signature: "(cmd: str, timeout: float = 30, max_exec_time: float | None = 180, logger_in=None, verbose: bool = True) -> int"
         semantics: Returns the exit code; never raises on a nonzero exit.
     guarantees:
       - Line splitting preserves each newline.

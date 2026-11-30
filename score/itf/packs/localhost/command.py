@@ -39,7 +39,7 @@ class LocalExec:
     def __init__(self, platform: Platform):
         self.platform = platform
 
-    def exec(self, command: str, timeout: float = 30.0) -> tuple[int, bytes]:
+    def exec(self, command: str, timeout: float | None = 30.0) -> tuple[int, bytes]:
         """(exit code, stdout followed by stderr); never raises on a nonzero exit."""
         logger.debug("local exec: sending %s", command)
         code, stdout, stderr = ProcessWrapper.run(
