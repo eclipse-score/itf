@@ -496,9 +496,9 @@ itf_target(
     ],
     data = glob(["targets/**/*.itf.yaml"]),
     files = {
-        "ITF_QEMU_CONFIG": "@os_images//ubuntu_x86_64:qemu_config",
+        "ITF_QEMU_CONFIG": "@score_os_images//score/os/ubuntu_x86_64:qemu_config",
         "ITF_QEMU_DISK": "//test/resources:qemu_disk_image",
-        "ITF_QEMU_ROOTFS": "@os_images//ubuntu_x86_64:image",
+        "ITF_QEMU_ROOTFS": "@score_os_images//score/os/ubuntu_x86_64:image",
     },
     packs = [
         "//score/itf/packs/ping",
@@ -526,10 +526,10 @@ itf_target(
     srcs = ["targets/policy.py"],
     data = glob(["targets/**/*.itf.yaml"]),
     files = {
-        "ITF_QEMU_CONFIG": "@os_images//ebclfsa_aarch64:qemu_config",
+        "ITF_QEMU_CONFIG": "//test/resources/ebclfsa:qemu_config",
         "ITF_QEMU_DISK": "//test/resources:qemu_disk_image",
-        "ITF_QEMU_KERNEL": "@os_images//ebclfsa_aarch64:kernel",
-        "ITF_QEMU_ROOTFS": "@os_images//ebclfsa_aarch64:image",
+        "ITF_QEMU_KERNEL": "//test/resources/ebclfsa:kernel",
+        "ITF_QEMU_ROOTFS": "//test/resources/ebclfsa:image",
     },
     packs = [
         "//score/itf/packs/ping",
