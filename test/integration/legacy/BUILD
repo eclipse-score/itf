@@ -218,16 +218,16 @@ py_itf_test(
         "test_qemu_disk.py",
     ],
     args = [
-        "--qemu-config=$(location //test/resources/ebclfsa:qemu_config)",
-        "--qemu-kernel=$(location //test/resources/ebclfsa:kernel)",
-        "--qemu-rootfs=$(location //test/resources/ebclfsa:image)",
+        "--qemu-config=$(location @os_images//ebclfsa_aarch64:qemu_config)",
+        "--qemu-kernel=$(location @os_images//ebclfsa_aarch64:kernel)",
+        "--qemu-rootfs=$(location @os_images//ebclfsa_aarch64:image)",
         "--qemu-disk=$(location //test/resources:qemu_disk_image)",
     ],
     data = [
         "//test/resources:qemu_disk_image",
-        "//test/resources/ebclfsa:image",
-        "//test/resources/ebclfsa:kernel",
-        "//test/resources/ebclfsa:qemu_config",
+        "@os_images//ebclfsa_aarch64:image",
+        "@os_images//ebclfsa_aarch64:kernel",
+        "@os_images//ebclfsa_aarch64:qemu_config",
     ],
     plugins = [
         "//score/itf/plugins:qemu_plugin",
@@ -245,14 +245,14 @@ py_itf_test(
         "test_qemu_disk.py",
     ],
     args = [
-        "--qemu-config=$(location @score_os_images//score/os/ubuntu_x86_64:qemu_config)",
-        "--qemu-rootfs=$(location @score_os_images//score/os/ubuntu_x86_64:image)",
+        "--qemu-config=$(location @os_images//ubuntu_x86_64:qemu_config)",
+        "--qemu-rootfs=$(location @os_images//ubuntu_x86_64:image)",
         "--qemu-disk=$(location //test/resources:qemu_disk_image)",
     ],
     data = [
         "//test/resources:qemu_disk_image",
-        "@score_os_images//score/os/ubuntu_x86_64:image",
-        "@score_os_images//score/os/ubuntu_x86_64:qemu_config",
+        "@os_images//ubuntu_x86_64:image",
+        "@os_images//ubuntu_x86_64:qemu_config",
     ],
     plugins = [
         "//score/itf/plugins:qemu_plugin",
