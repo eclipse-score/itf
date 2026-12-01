@@ -47,6 +47,8 @@ def test_guest_written_second_disk_data_survives_qemu_restart(target):
         assert target.command.exec(f"printf '%s' '{value}' > '{marker}'")[0] == 0
     finally:
         assert target.command.exec(f"umount {MOUNT}")[0] == 0
+        # The guest may also mount this disk elsewhere, so unmounting our mount need not flush it.
+        assert target.command.exec("sync")[0] == 0
 
     target.platform.restart()
     target.reach()
