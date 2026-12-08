@@ -94,7 +94,12 @@ class WrappedProcess:
         # don't wait for process natural finish, just terminate it
         if self.process.is_running():
             return self.process.stop()
-        return self.process.get_exit_code()
+        exit_code = self.process.get_exit_code()
+        if exit_code is None:
+            # The process has stopped, but its exit code may not be available yet,
+            # e.g. while a wrapping process (sandbox, shell) is still propagating it.
+            exit_code = self.process.wait(self._wait_timeout)
+        return exit_code
 
     def _check_process_exit_code(self):
         signal_base = 128
