@@ -83,7 +83,14 @@ bazel_dep(name = "rules_shell", version = "0.6.1")
 # Container dependencies
 #
 ###############################################################################
-bazel_dep(name = "rules_oci", version = "2.2.7", dev_dependency = True)
+bazel_dep(name = "rules_oci", version = "2.3.1", dev_dependency = True)
+
+# Match the revision used by score_os_images; overrides in dependency modules are not inherited.
+git_override(
+    module_name = "rules_oci",
+    commit = "f214185dcf149090cb3212e878f692eb2c8c0d3d",
+    remote = "https://github.com/bazel-contrib/rules_oci.git",
+)
 
 oci = use_extension("@rules_oci//oci:extensions.bzl", "oci", dev_dependency = True)
 
@@ -262,12 +269,25 @@ use_repo(imagefs, "score_linux_x86_64_ext4_toolchain", "score_qnx_x86_64_ifs_too
 
 ###############################################################################
 #
-# Linux QEMU images from the dedicated os_images repository
+# Linux QEMU images from the dedicated score_os_images repository
 #
 ###############################################################################
+
+# Keep the unchanged legacy integration suite's image labels resolvable.
 bazel_dep(name = "os_images", version = "0.0.0", dev_dependency = True)
 git_override(
     module_name = "os_images",
     commit = "a024787e2ddb4ceed6ac6fe63b3847ab937c0b5d",
     remote = "https://github.com/eclipse-score/os_images.git",
+)
+
+bazel_dep(name = "score_os_images", version = "0.0.6", dev_dependency = True)
+
+http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
+
+http_file(
+    name = "score_os_images_ebclfsa_qemuarm64",
+    downloaded_file_path = "score-image-trixie-ebclfsa-ebcl-qemuarm64.tar.gz",
+    sha256 = "e73f80a967c39767be1aad51d937733c24e587bbe184b188b15902fcfb69624c",
+    urls = ["https://github.com/eclipse-score/os_images/releases/download/v0.0.6/score-image-trixie-ebclfsa-ebcl-qemuarm64.tar.gz"],
 )
