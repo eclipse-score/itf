@@ -969,7 +969,8 @@
     "https://raw.githubusercontent.com/eclipse-score/bazel_registry/main/modules/score_tooling/1.1.2/MODULE.bazel": "56d08309931cfad67c2b6691207bb5f761a3946830d620c630d2436630e6b499",
     "https://raw.githubusercontent.com/eclipse-score/bazel_registry/main/modules/score_tooling/2.2.1/MODULE.bazel": "65847454f3555ae56ebfda04dcbdbeb44ece2e5ed9df8f63796309822091d38a",
     "https://raw.githubusercontent.com/eclipse-score/bazel_registry/main/modules/score_tooling/3.1.0/MODULE.bazel": "6d318029159d180b7f12ae7ae5eaee12c7df2294c97431bc7d5449cad5292ebd",
-    "https://raw.githubusercontent.com/eclipse-score/bazel_registry/main/modules/score_tooling/3.1.0/source.json": "22060811d06180fec93a45f2628b74c149ea8554a78b060edea9a66389d3bc8d",
+    "https://raw.githubusercontent.com/eclipse-score/bazel_registry/main/modules/score_tooling/3.2.1/MODULE.bazel": "e0224681583e13253cd43d69828b80dd30dcf197c8e7c1ceabe7bcd512fc9129",
+    "https://raw.githubusercontent.com/eclipse-score/bazel_registry/main/modules/score_tooling/3.2.1/source.json": "faf04b3b57e6b010f3bf01eefa2dc33454583478a14dbc2b09236d8b8c0bea77",
     "https://raw.githubusercontent.com/eclipse-score/bazel_registry/main/modules/sphinxdocs/2.2.0/MODULE.bazel": "not found",
     "https://raw.githubusercontent.com/eclipse-score/bazel_registry/main/modules/stardoc/0.5.0/MODULE.bazel": "not found",
     "https://raw.githubusercontent.com/eclipse-score/bazel_registry/main/modules/stardoc/0.5.1/MODULE.bazel": "not found",
@@ -2293,10 +2294,10 @@
     "@@rules_distroless+//apt:extensions.bzl%apt": {
       "general": {
         "bzlTransitiveDigest": "h1LhZQTpM5OWLPNqeEuu2M+gXBQt1UlpuC8OV7/dNBA=",
-        "usagesDigest": "1U/Xs7Unes3etHVabKcw44ZEN9tAj3KO+oHu7Wfjkqg=",
+        "usagesDigest": "22r67mgpcId9oV7mQ5pn4eJDG6prUDjcEbqdNurFHlY=",
         "recordedFileInputs": {
-          "@@score_tooling+//third_party/docs_runtime/manifest.yaml": "5baea8ba900921427f58afa7ac5306c05cf5ab5c1549517e8ef21420e8f05f08",
-          "@@score_tooling+//third_party/tooling_sysroot/manifest.yaml": "0049d2fe494ca2f2d8fb07bd78fda8b13631b6b2edea6a21224fdf8b1fe6f3be"
+          "@@score_tooling+//third_party/docs_runtime/manifest.yaml": "e180aebb47b300f0e00e2cf96b1e5fcd2c18159de6cb43c1d8709786935b52a9",
+          "@@score_tooling+//third_party/tooling_sysroot/manifest.yaml": "53c40450b055a3bf1c60466eb2f3ee29b255b82fc087491a7f388fd776726f36"
         },
         "recordedDirentsInputs": {},
         "envVariables": {},
@@ -4743,7 +4744,7 @@
     "@@score_tooling+//bazel/rules/rules_score/private:lobster_capabilities.bzl%lobster_capabilities": {
       "general": {
         "bzlTransitiveDigest": "wyEBxCg5jli01vkqV+H6J7B2wzZ1RFF1sSdM5ZmGYWU=",
-        "usagesDigest": "oI5THHGldE1T05l63t/ou8pu2M52PW8xpiFna3hhUEk=",
+        "usagesDigest": "bdE/hpQGeE/dLCqVu8U0a5o5lSkkgTr6r5BZh1nTFpI=",
         "recordedFileInputs": {},
         "recordedDirentsInputs": {},
         "envVariables": {},
