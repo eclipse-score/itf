@@ -14,9 +14,17 @@
 (:class:`AsyncProcess`, :class:`WrappedProcess`) and host-side subprocesses (:class:`ProcessWrapper`,
 :class:`PipeConsole`)."""
 
-from .async_process import AsyncProcess, kill_process_group_command
+from .async_process import AsyncProcess, SignalledAsyncProcess, kill_process_group_command
 from .console import Console, PipeConsole
 from .process_wrapper import ProcessWrapper
 from .wrapped_process import WrappedProcess
 
-__all__ = ["AsyncProcess", "Console", "PipeConsole", "ProcessWrapper", "WrappedProcess", "kill_process_group_command"]
+__all__ = [
+    "AsyncProcess",
+    "Console",
+    "PipeConsole",
+    "ProcessWrapper",
+    "SignalledAsyncProcess",
+    "WrappedProcess",
+    "kill_process_group_command",
+]

@@ -10,7 +10,9 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
+import logging
 import signal
+import time
 from abc import ABC, abstractmethod
 
 
@@ -66,3 +68,24 @@ class AsyncProcess(ABC):
         while the process is still executing (returns what has been
         captured so far) or after it has finished.
         """
+
+
+class SignalledAsyncProcess(AsyncProcess):
+    """An `AsyncProcess` stopped by signals: SIGTERM, then SIGKILL if it still runs five seconds later."""
+
+    @abstractmethod
+    def _send_signal(self, sig: signal.Signals) -> None:
+        """Send `sig` to the process, and to its process group where it leads one."""
+
+    def stop(self) -> int:
+        self._send_signal(signal.SIGTERM)
+        for _ in range(5):
+            time.sleep(1)
+            if not self.is_running():
+                break
+        if self.is_running():
+            logging.getLogger(f"async_exec.{self.pid()}").error(
+                "Process with PID [%s] did not terminate properly, sending SIGKILL.", self.pid()
+            )
+            self._send_signal(signal.SIGKILL)
+        return self.wait()
