@@ -21,10 +21,10 @@ import shlex
 import signal
 import threading
 import time
-from score.itf.core.process import AsyncProcess
+
+from score.itf.core.process import SignalledAsyncProcess, kill_process_group_command
 
 from .command import Shell
-
 
 _ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 
@@ -47,8 +47,11 @@ def _has_shell_operators(command: str) -> bool:
     return False
 
 
-class SshAsyncProcess(AsyncProcess):
-    """A command on its own SSH channel. Signals go through the session, by the shell's PID."""
+class SshAsyncProcess(SignalledAsyncProcess):
+    """A command on its own SSH channel. Signals go through the session, by the shell's PID.
+
+    sshd starts the shell as a session leader, so `stop` signals its whole process group and the
+    command's children go down with it. Without a group (no setsid), only the PID is signalled."""
 
     def __init__(self, shell: Shell, channel, pid: int, output_thread: threading.Thread, output: list[str]):
         self._shell = shell
@@ -56,7 +59,6 @@ class SshAsyncProcess(AsyncProcess):
         self._pid = pid
         self._output_thread = output_thread
         self._output = output
-        self._logger = logging.getLogger(f"async_exec.{pid}")
         self._signalled = 0
 
     def pid(self) -> int:
@@ -82,20 +84,9 @@ class SshAsyncProcess(AsyncProcess):
         self._output_thread.join()
         return self.get_exit_code()
 
-    def stop(self) -> int:
-        self._signalled = signal.SIGTERM
-        self._shell.execute_command(f"kill {self._pid}")
-        for _ in range(5):
-            time.sleep(1)
-            if not self.is_running():
-                break
-        if self.is_running():
-            self._logger.error("Process with PID [%s] did not terminate properly, sending SIGKILL.", self._pid)
-            self._signalled = signal.SIGKILL
-            self._shell.execute_command(f"kill -9 {self._pid}")
-            self.wait()
-        self._output_thread.join()
-        return self.get_exit_code()
+    def _send_signal(self, sig: signal.Signals) -> None:
+        self._signalled = sig
+        self._shell.execute_command(kill_process_group_command(self._pid, sig))
 
     def get_output(self) -> str:
         return "\n".join(self._output) + ("\n" if self._output else "")
