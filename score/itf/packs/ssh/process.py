@@ -21,7 +21,7 @@ import shlex
 import signal
 import threading
 import time
-from score.itf.core.process import AsyncProcess
+from score.itf.core.process import AsyncProcess, kill_process_group_command
 
 from .command import Shell
 
@@ -87,7 +87,7 @@ class SshAsyncProcess(AsyncProcess):
 
     def stop(self) -> int:
         self._signalled = signal.SIGTERM
-        self._shell.execute_command(f"kill -TERM -{self._pid} 2>/dev/null || kill -TERM {self._pid}")
+        self._shell.execute_command(kill_process_group_command(self._pid, self._signalled))
         for _ in range(5):
             time.sleep(1)
             if not self.is_running():
@@ -95,7 +95,7 @@ class SshAsyncProcess(AsyncProcess):
         if self.is_running():
             self._logger.error("Process with PID [%s] did not terminate properly, sending SIGKILL.", self._pid)
             self._signalled = signal.SIGKILL
-            self._shell.execute_command(f"kill -KILL -{self._pid} 2>/dev/null || kill -KILL {self._pid}")
+            self._shell.execute_command(kill_process_group_command(self._pid, self._signalled))
             self.wait()
         self._output_thread.join()
         return self.get_exit_code()

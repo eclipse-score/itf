@@ -17,10 +17,11 @@ from __future__ import annotations
 import logging
 import os
 import shlex
+import signal
 import threading
 import time
 
-from score.itf.core.process import AsyncProcess
+from score.itf.core.process import AsyncProcess, kill_process_group_command
 
 from .command import Platform
 
@@ -66,18 +67,14 @@ class DockerAsyncProcess(AsyncProcess):
         return self.get_exit_code()
 
     def stop(self) -> int:
-        self._platform.container.exec_run(
-            ["/bin/sh", "-c", f"kill -TERM -{self._pid} 2>/dev/null || kill -TERM {self._pid}"]
-        )
+        self._platform.container.exec_run(["/bin/sh", "-c", kill_process_group_command(self._pid, signal.SIGTERM)])
         for _ in range(5):
             time.sleep(1)
             if not self.is_running():
                 break
         if self.is_running():
             self._logger.error("Process with PID [%s] did not terminate properly, sending SIGKILL.", self._pid)
-            self._platform.container.exec_run(
-                ["/bin/sh", "-c", f"kill -KILL -{self._pid} 2>/dev/null || kill -KILL {self._pid}"]
-            )
+            self._platform.container.exec_run(["/bin/sh", "-c", kill_process_group_command(self._pid, signal.SIGKILL)])
             self.wait()
         self._output_thread.join()
         return self.get_exit_code()
