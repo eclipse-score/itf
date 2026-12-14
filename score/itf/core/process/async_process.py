@@ -79,10 +79,9 @@ class SignalledAsyncProcess(AsyncProcess):
 
     def stop(self) -> int:
         self._send_signal(signal.SIGTERM)
-        for _ in range(5):
-            time.sleep(1)
-            if not self.is_running():
-                break
+        deadline = time.monotonic() + 5
+        while self.is_running() and time.monotonic() < deadline:
+            time.sleep(0.1)
         if self.is_running():
             logging.getLogger(f"async_exec.{self.pid()}").error(
                 "Process with PID [%s] did not terminate properly, sending SIGKILL.", self.pid()
