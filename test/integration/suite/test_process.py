@@ -12,6 +12,7 @@
 # *******************************************************************************
 """Any target that starts processes asynchronously (`process`)."""
 
+import time
 from typing import Protocol
 from uuid import uuid4
 
@@ -77,6 +78,18 @@ def test_stop_terminates_a_long_running_process(target):
     process = target.process.spawn("sleep 300")
     assert process.stop() in (143, 137)
     assert not process.is_running()
+
+
+@itf.requires("process", shape=SpawnWithArguments)
+@itf.requires("command", shape=Command)
+def test_stop_terminates_the_children_of_the_process(target):
+    process = target.process.spawn("/bin/sh", args=["-c", "sleep 300 & echo $!; wait"])
+    deadline = time.monotonic() + 10
+    while not process.get_output().strip() and time.monotonic() < deadline:
+        time.sleep(0.1)
+    child = int(process.get_output().split()[0])
+    process.stop()
+    assert target.command.exec(f"kill -0 {child}")[0] != 0, "the child outlived stop()"
 
 
 def test_output_is_captured(target):
