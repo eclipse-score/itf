@@ -48,7 +48,10 @@ def _has_shell_operators(command: str) -> bool:
 
 
 class SshAsyncProcess(AsyncProcess):
-    """A command on its own SSH channel. Signals go through the session, by the shell's PID."""
+    """A command on its own SSH channel. Signals go through the session, by the shell's PID.
+
+    sshd starts the shell as a session leader, so `stop` signals its whole process group and the
+    command's children go down with it. Without a group (no setsid), only the PID is signalled."""
 
     def __init__(self, shell: Shell, channel, pid: int, output_thread: threading.Thread, output: list[str]):
         self._shell = shell
@@ -84,7 +87,7 @@ class SshAsyncProcess(AsyncProcess):
 
     def stop(self) -> int:
         self._signalled = signal.SIGTERM
-        self._shell.execute_command(f"kill {self._pid}")
+        self._shell.execute_command(f"kill -TERM -{self._pid} 2>/dev/null || kill -TERM {self._pid}")
         for _ in range(5):
             time.sleep(1)
             if not self.is_running():
@@ -92,7 +95,7 @@ class SshAsyncProcess(AsyncProcess):
         if self.is_running():
             self._logger.error("Process with PID [%s] did not terminate properly, sending SIGKILL.", self._pid)
             self._signalled = signal.SIGKILL
-            self._shell.execute_command(f"kill -9 {self._pid}")
+            self._shell.execute_command(f"kill -KILL -{self._pid} 2>/dev/null || kill -KILL {self._pid}")
             self.wait()
         self._output_thread.join()
         return self.get_exit_code()

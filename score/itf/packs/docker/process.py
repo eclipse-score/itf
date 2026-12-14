@@ -30,7 +30,8 @@ class _DockerProcessTimeout(RuntimeError):
 
 
 class DockerAsyncProcess(AsyncProcess):
-    """A command started with the Docker exec API; signals go by the PID the wrapper shell printed."""
+    """A command started with the Docker exec API; signals go by the PID the wrapper shell printed,
+    to its whole process group when it leads one, so the command's children go down with it."""
 
     def __init__(self, platform: Platform, exec_id: str, pid: int, output_thread, output: list[str], output_bytes):
         self._platform = platform
@@ -65,14 +66,18 @@ class DockerAsyncProcess(AsyncProcess):
         return self.get_exit_code()
 
     def stop(self) -> int:
-        self._platform.container.exec_run(["/bin/sh", "-c", f"kill {self._pid}"])
+        self._platform.container.exec_run(
+            ["/bin/sh", "-c", f"kill -TERM -{self._pid} 2>/dev/null || kill -TERM {self._pid}"]
+        )
         for _ in range(5):
             time.sleep(1)
             if not self.is_running():
                 break
         if self.is_running():
             self._logger.error("Process with PID [%s] did not terminate properly, sending SIGKILL.", self._pid)
-            self._platform.container.exec_run(["/bin/sh", "-c", f"kill -9 {self._pid}"])
+            self._platform.container.exec_run(
+                ["/bin/sh", "-c", f"kill -KILL -{self._pid} 2>/dev/null || kill -KILL {self._pid}"]
+            )
             self.wait()
         self._output_thread.join()
         return self.get_exit_code()
