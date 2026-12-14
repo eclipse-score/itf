@@ -18,6 +18,7 @@ from __future__ import annotations
 import logging
 import select
 import shlex
+import socket
 import time
 
 from typing import TYPE_CHECKING
@@ -82,8 +83,13 @@ def connect(
             client.close()
             time.sleep(retry_interval)
             continue
-        if keep_alive_interval is not None and client.get_transport() is not None:
-            client.get_transport().set_keepalive(keep_alive_interval)
+        transport = client.get_transport()
+        if transport is not None:
+            # paramiko leaves Nagle on, so small SSH packets (window adjust, channel close) wait for
+            # the peer's delayed ACK, about 40 ms per command against Linux.
+            transport.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            if keep_alive_interval is not None:
+                transport.set_keepalive(keep_alive_interval)
         logger.info("SSH connection to %s:%s established", host, port)
         return client
     raise ConnectionError(f"could not SSH to {host}:{port} after {n_retries} attempt(s)") from last_error
