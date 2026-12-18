@@ -241,7 +241,7 @@ def test_ssh_process_executes_simple_commands_without_duplicating_exec(command, 
     process = SshProcess(shell).spawn(command, args=args)
     process.wait()
     sent = channel.exec_command.call_args.args[0]
-    assert shlex.split(sent)[-1].endswith(f"cd / && {expected}")
+    assert f"cd / && {expected}\n" in shlex.split(sent)[-1]
 
 
 def test_sftp_borrows_an_open_ssh_and_keeps_its_methods():

@@ -10,7 +10,14 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 # *******************************************************************************
+import signal
 from abc import ABC, abstractmethod
+
+
+def kill_process_group_command(pid: int, sig: signal.Signals) -> str:
+    """POSIX shell command that sends `sig` to the process group led by `pid`, or to `pid` alone if it leads none."""
+    name = sig.name.removeprefix("SIG")
+    return f"kill -{name} -{pid} 2>/dev/null || kill -{name} {pid}"
 
 
 class AsyncProcess(ABC):

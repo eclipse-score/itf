@@ -19,9 +19,10 @@ import os
 import re
 import shlex
 import signal
+import textwrap
 import threading
 import time
-from score.itf.core.process import AsyncProcess
+from score.itf.core.process import AsyncProcess, kill_process_group_command
 
 from .command import Shell
 
@@ -48,7 +49,10 @@ def _has_shell_operators(command: str) -> bool:
 
 
 class SshAsyncProcess(AsyncProcess):
-    """A command on its own SSH channel. Signals go through the session, by the shell's PID."""
+    """A command on its own SSH channel. Signals go through the session, by the shell's PID.
+
+    `SshProcess.spawn` reports a PID that leads a process group, so `stop` signals the whole group
+    and the command's children go down with it."""
 
     def __init__(self, shell: Shell, channel, pid: int, output_thread: threading.Thread, output: list[str]):
         self._shell = shell
@@ -84,7 +88,7 @@ class SshAsyncProcess(AsyncProcess):
 
     def stop(self) -> int:
         self._signalled = signal.SIGTERM
-        self._shell.execute_command(f"kill {self._pid}")
+        self._shell.execute_command(kill_process_group_command(self._pid, self._signalled))
         for _ in range(5):
             time.sleep(1)
             if not self.is_running():
@@ -92,7 +96,7 @@ class SshAsyncProcess(AsyncProcess):
         if self.is_running():
             self._logger.error("Process with PID [%s] did not terminate properly, sending SIGKILL.", self._pid)
             self._signalled = signal.SIGKILL
-            self._shell.execute_command(f"kill -9 {self._pid}")
+            self._shell.execute_command(kill_process_group_command(self._pid, self._signalled))
             self.wait()
         self._output_thread.join()
         return self.get_exit_code()
@@ -116,7 +120,17 @@ class SshProcess:
         # `exec exec x` and `exec VAR=1 x` fail in sh: those run as given.
         keep = first == ["exec"] or bool(first and _ASSIGNMENT.match(first[0]))
         run = command if keep or _has_shell_operators(binary_path) else f"exec {command}"
-        inner = f"[ -r /etc/profile ] && . /etc/profile >/dev/null 2>&1; echo $$; cd {shlex.quote(cwd)} && {run}"
+        # Linux sshd starts the shell as a session leader, so its group already holds the command.
+        # QNX sshd does not: there job control (`set -m`) runs the command in a group of its own.
+        inner = textwrap.dedent(f"""\
+            [ -r /etc/profile ] && . /etc/profile >/dev/null 2>&1
+            if kill -0 -$$ 2>/dev/null; then
+                echo $$; cd {shlex.quote(cwd)} && {run}
+            else
+                set -m 2>/dev/null
+                (cd {shlex.quote(cwd)} && {run}
+                ) & echo $!; wait $!
+            fi""")
         channel.exec_command(f"sh -lc {shlex.quote(inner)}")
 
         channel.settimeout(30)
