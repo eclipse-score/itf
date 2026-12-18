@@ -18,6 +18,7 @@ import pytest
 
 from score.itf.core import Session
 from score.itf.core.engine.close import undetachable
+from score.itf.packs.qemu.config import UserNetwork
 from score.itf.packs.qemu.qemu import Qemu
 
 
@@ -44,6 +45,7 @@ def _build_qemu(
     port_forwarding=None,
     uefi_code=None,
     uefi_vars=None,
+    user_network=None,
 ):
     if network_adapters is None:
         network_adapters = []
@@ -64,6 +66,7 @@ def _build_qemu(
         disk=disk,
         uefi_code=uefi_code,
         uefi_vars=uefi_vars,
+        user_network=user_network,
     )
 
 
@@ -205,6 +208,26 @@ def test_all_port_forwards_share_one_nic(mocker):
     assert qemu._Qemu__port_forwarding_args() == [
         "-netdev",
         "user,id=net1,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=tcp:127.0.0.1:8000-:80",
+        "-device",
+        "virtio-net-pci,netdev=net1",
+    ]
+
+
+def test_user_network_sets_subnet_and_guest_address(mocker):
+    qemu = _build_qemu(
+        mocker,
+        port_forwarding=[
+            SimpleNamespace(host_port=2210, guest_port=22),
+            SimpleNamespace(host_port=8000, guest_port=8000),
+        ],
+        user_network=UserNetwork(subnet="192.168.120.0/24", guest_address="192.168.120.20"),
+    )
+
+    assert qemu._Qemu__port_forwarding_args() == [
+        "-netdev",
+        "user,id=net1,net=192.168.120.0/24"
+        ",hostfwd=tcp:127.0.0.1:2210-192.168.120.20:22"
+        ",hostfwd=tcp:127.0.0.1:8000-192.168.120.20:8000",
         "-device",
         "virtio-net-pci,netdev=net1",
     ]

@@ -68,6 +68,7 @@ class Qemu:
         serial_backend="mon:stdio",
         uefi_vars=None,
         uefi_code=None,
+        user_network=None,
     ):
         """Create a QEMU instance with the specified parameters.
 
@@ -84,6 +85,8 @@ class Qemu:
         :param str uefi_vars: Optional path to a writable UEFI variable store (e.g. OVMF_VARS.fd).
         :param str uefi_code: Optional path to the UEFI firmware code (e.g. OVMF_CODE.fd). Together
             with ``uefi_vars`` it boots the guest through UEFI firmware.
+        :param user_network: Optional ``subnet`` and ``guest_address`` of the user-mode network that
+            carries ``port_forwarding``. Without it QEMU uses 10.0.2.0/24 and forwards to 10.0.2.15.
         """
         if machine not in _SUPPORTED_MACHINES:
             raise ValueError("machine must be one of: " + ", ".join(sorted(_SUPPORTED_MACHINES)))
@@ -93,6 +96,7 @@ class Qemu:
         self.__cores = cores
         self.__network_adapters = network_adapters
         self.__port_forwarding = port_forwarding
+        self.__user_network = user_network
         self.__rootfs = rootfs
         self.__kernel_cmdline = kernel_cmdline
         self.__disk = disk
@@ -239,8 +243,13 @@ class Qemu:
         # so a NIC per forward would leave every forward but the first unreachable.
         if not self.__port_forwarding:
             return []
-        netdev = "user,id=net1" + "".join(
-            f",hostfwd=tcp:127.0.0.1:{forwarding.host_port}-:{forwarding.guest_port}"
+        netdev = "user,id=net1"
+        guest_address = ""
+        if self.__user_network:
+            netdev += f",net={self.__user_network.subnet}"
+            guest_address = self.__user_network.guest_address
+        netdev += "".join(
+            f",hostfwd=tcp:127.0.0.1:{forwarding.host_port}-{guest_address}:{forwarding.guest_port}"
             for forwarding in self.__port_forwarding
         )
         return ["-netdev", netdev, "-device", f"{self.__arch_config['network_device']},netdev=net1"]

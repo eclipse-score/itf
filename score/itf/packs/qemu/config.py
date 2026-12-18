@@ -29,6 +29,9 @@ Optional top-level keys:
         - `qemu_machine` (`pc-x86_64` or `virt-aarch64`, default `pc-x86_64`)
         - `qemu_kernel_cmdline` (string)
     - `port_forwarding` (array of objects with `host_port` and `guest_port`)
+    - `user_network` (object with `subnet` and `guest_address`; moves the user-mode network of
+      `port_forwarding` off QEMU's default 10.0.2.0/24 and forwards to `guest_address`,
+      for guests with a fixed address. Requires `port_forwarding`.)
     - `ssh_auth` (object selecting the SSH authentication method; see `SshAuth`.
       If omitted, login defaults to user `root` with an empty password.)
     - `uefi` (object with `code` and `vars` firmware paths; boots the guest through UEFI.
@@ -77,6 +80,14 @@ Example: port-forwarding networking
             ]
         }
 
+Example: port-forwarding to a guest with a fixed address
+
+        {
+            ...
+            "port_forwarding": [{"host_port": 2222, "guest_port": 22}],
+            "user_network": {"subnet": "192.168.120.0/24", "guest_address": "192.168.120.20"}
+        }
+
 Example: Custom SSH Authentication (username + password)
     {
         "ssh_auth": {
@@ -105,9 +116,10 @@ Example: UEFI boot
 import json
 import logging
 import ipaddress
+from ipaddress import IPv4Address, IPv4Network
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 
 logger = logging.getLogger(__name__)
@@ -152,6 +164,19 @@ class PortForwarding(BaseModel):
     guest_port: int = Field(ge=1, le=65535)
 
 
+class UserNetwork(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    subnet: IPv4Network
+    guest_address: IPv4Address
+
+    @model_validator(mode="after")
+    def _guest_address_in_subnet(self) -> "UserNetwork":
+        if self.guest_address not in self.subnet:
+            raise ValueError(f"guest_address {self.guest_address} is not in subnet {self.subnet}")
+        return self
+
+
 class Uefi(BaseModel):
     """UEFI firmware configuration"""
 
@@ -171,8 +196,15 @@ class QemuConfigModel(BaseModel):
     qemu_machine: Literal["pc-x86_64", "virt-aarch64"] = "pc-x86_64"
     qemu_kernel_cmdline: str | None = None
     port_forwarding: list[PortForwarding] = Field(default_factory=list)
+    user_network: UserNetwork | None = None
     ssh_auth: SshAuth = Field(default_factory=SshAuth)
     uefi: Uefi | None = None
+
+    @model_validator(mode="after")
+    def _user_network_needs_port_forwarding(self) -> "QemuConfigModel":
+        if self.user_network and not self.port_forwarding:
+            raise ValueError("user_network requires port_forwarding")
+        return self
 
 
 def load_configuration(config_file: str) -> QemuConfigModel:
