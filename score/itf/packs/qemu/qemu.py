@@ -235,14 +235,12 @@ class Qemu:
         return result
 
     def __port_forwarding_args(self):
-        result = []
-        for id, forwarding in enumerate(self.__port_forwarding, start=1):
-            result.extend(
-                [
-                    "-netdev",
-                    f"user,id=net{id},hostfwd=tcp:127.0.0.1:{forwarding.host_port}-:{forwarding.guest_port}",
-                    "-device",
-                    f"{self.__arch_config['network_device']},netdev=net{id}",
-                ]
-            )
-        return result
+        # One user-mode NIC carries all forwards: the guest configures one interface,
+        # so a NIC per forward would leave every forward but the first unreachable.
+        if not self.__port_forwarding:
+            return []
+        netdev = "user,id=net1" + "".join(
+            f",hostfwd=tcp:127.0.0.1:{forwarding.host_port}-:{forwarding.guest_port}"
+            for forwarding in self.__port_forwarding
+        )
+        return ["-netdev", netdev, "-device", f"{self.__arch_config['network_device']},netdev=net1"]

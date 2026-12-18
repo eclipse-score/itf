@@ -193,6 +193,29 @@ def test_port_forwarding_args_are_built_from_forwarding_entries(mocker):
     ]
 
 
+def test_all_port_forwards_share_one_nic(mocker):
+    qemu = _build_qemu(
+        mocker,
+        port_forwarding=[
+            SimpleNamespace(host_port=2222, guest_port=22),
+            SimpleNamespace(host_port=8000, guest_port=80),
+        ],
+    )
+
+    assert qemu._Qemu__port_forwarding_args() == [
+        "-netdev",
+        "user,id=net1,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=tcp:127.0.0.1:8000-:80",
+        "-device",
+        "virtio-net-pci,netdev=net1",
+    ]
+
+
+def test_port_forwarding_args_are_empty_without_forwards(mocker):
+    qemu = _build_qemu(mocker)
+
+    assert qemu._Qemu__port_forwarding_args() == []
+
+
 def test_a_qemu_that_was_not_started_is_not_running_and_stops_quietly(mocker):
     qemu = _build_qemu(mocker, path_to_kernel_image="ifs.img")
     assert qemu.is_running() is False
