@@ -36,6 +36,9 @@ observe a UART redirected to another backend. The native integration example is
 `test/integration/targets/observability/qnx.itf.yaml` with its serial override.
 
 Configured `port_forwarding` binds host ports to `127.0.0.1`, not every host interface.
+All forwards share one user-mode NIC. By default QEMU gives that network 10.0.2.0/24 and forwards to
+the guest at 10.0.2.15. A guest image with a fixed address sets `user_network`, for example
+`{"subnet": "192.168.120.0/24", "guest_address": "192.168.120.20"}`.
 
 A `uefi` entry in the QEMU configuration file (`code` and `vars` firmware paths) boots the guest through UEFI.
 The platform boots a copy of `vars`, kept across restarts like the overlays and deleted when the platform

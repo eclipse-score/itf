@@ -15,6 +15,7 @@ import json
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 from python.runfiles import runfiles
 
 from score.itf.packs.qemu.config import QemuConfigModel, load_configuration
@@ -182,3 +183,32 @@ def test_uefi_requires_code_and_vars(uefi):
     config = {**_VALID_BRIDGE_CONFIG, "uefi": uefi}
     with pytest.raises(Exception):
         QemuConfigModel.model_validate(config)
+
+
+def test_user_network_is_accepted_with_port_forwarding() -> None:
+    config = QemuConfigModel.model_validate(
+        {
+            **_VALID_PORT_FORWARDING_CONFIG,
+            "user_network": {"subnet": "192.168.120.0/24", "guest_address": "192.168.120.20"},
+        }
+    )
+    assert str(config.user_network.guest_address) == "192.168.120.20"
+
+
+@pytest.mark.parametrize(
+    "user_network",
+    [
+        {"subnet": "192.168.120.0/24", "guest_address": "10.0.2.15"},
+        {"subnet": "192.168.120.20/24", "guest_address": "192.168.120.20"},
+        {"subnet": "192.168.120.0/24"},
+    ],
+)
+def test_invalid_user_network_is_rejected(user_network) -> None:
+    with pytest.raises(ValidationError):
+        QemuConfigModel.model_validate({**_VALID_PORT_FORWARDING_CONFIG, "user_network": user_network})
+
+
+def test_user_network_requires_port_forwarding() -> None:
+    user_network = {"subnet": "192.168.120.0/24", "guest_address": "192.168.120.20"}
+    with pytest.raises(ValidationError, match="requires port_forwarding"):
+        QemuConfigModel.model_validate({**_VALID_BRIDGE_CONFIG, "user_network": user_network})

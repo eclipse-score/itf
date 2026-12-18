@@ -130,6 +130,7 @@ class QemuPlatform:
             machine=c.qemu_machine,
             network_adapters=[n.name for n in c.networks],
             port_forwarding=c.port_forwarding,
+            user_network=c.user_network,
             rootfs=rootfs,
             kernel_cmdline=c.qemu_kernel_cmdline,
             disk=disk,
