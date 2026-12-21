@@ -105,6 +105,20 @@ class SshAsyncProcess(AsyncProcess):
         return "\n".join(self._output) + ("\n" if self._output else "")
 
 
+# Linux sshd starts the shell as a session leader, so its group already holds the command.
+# QNX sshd does not: there job control (`set -m`) runs the command in a group of its own.
+# Dedented before the command goes in, so the command's own indentation stays as written.
+_SPAWN_SCRIPT = textwrap.dedent("""\
+    [ -r /etc/profile ] && . /etc/profile >/dev/null 2>&1
+    if kill -0 -$$ 2>/dev/null; then
+        echo $$; cd {cwd} && {run}
+    else
+        set -m 2>/dev/null
+        (cd {cwd} && {run}
+        ) & echo $!; wait $!
+    fi""")
+
+
 class SshProcess:
     """`process`: `spawn` starts a command on a new channel and returns at once."""
 
@@ -120,17 +134,7 @@ class SshProcess:
         # `exec exec x` and `exec VAR=1 x` fail in sh: those run as given.
         keep = first == ["exec"] or bool(first and _ASSIGNMENT.match(first[0]))
         run = command if keep or _has_shell_operators(binary_path) else f"exec {command}"
-        # Linux sshd starts the shell as a session leader, so its group already holds the command.
-        # QNX sshd does not: there job control (`set -m`) runs the command in a group of its own.
-        inner = textwrap.dedent(f"""\
-            [ -r /etc/profile ] && . /etc/profile >/dev/null 2>&1
-            if kill -0 -$$ 2>/dev/null; then
-                echo $$; cd {shlex.quote(cwd)} && {run}
-            else
-                set -m 2>/dev/null
-                (cd {shlex.quote(cwd)} && {run}
-                ) & echo $!; wait $!
-            fi""")
+        inner = _SPAWN_SCRIPT.format(cwd=shlex.quote(cwd), run=run)
         channel.exec_command(f"sh -lc {shlex.quote(inner)}")
 
         channel.settimeout(30)
