@@ -241,7 +241,22 @@ def test_ssh_process_executes_simple_commands_without_duplicating_exec(command, 
     process = SshProcess(shell).spawn(command, args=args)
     process.wait()
     sent = channel.exec_command.call_args.args[0]
-    assert shlex.split(sent)[-1].endswith(f"cd / && {expected}")
+    assert f"cd / && {expected}\n" in shlex.split(sent)[-1]
+
+
+def test_ssh_process_keeps_the_indentation_of_a_multi_line_command():
+    import shlex
+
+    from score.itf.packs.ssh.process import SshProcess
+
+    command = "cat <<EOF\n            indented\n  \n            also indented\nEOF"
+    channel = FakeChannel([b"4", b"2", b"\n"])
+    channel.exec_command = Mock()
+    shell = SimpleNamespace(
+        get_paramiko_client=lambda: SimpleNamespace(get_transport=lambda: SimpleNamespace(open_session=lambda: channel))
+    )
+    SshProcess(shell).spawn(command).wait()
+    assert f"cd / && {command}\n" in shlex.split(channel.exec_command.call_args.args[0])[-1]
 
 
 def test_sftp_borrows_an_open_ssh_and_keeps_its_methods():
