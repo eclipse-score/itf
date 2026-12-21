@@ -12,9 +12,9 @@
 # *******************************************************************************
 """The helper tools of the compatibility layer.
 
-- `report(paths)`: every original name a suite uses (imports, `target.<method>` calls, `requires_capabilities`,
-  the original fixtures, the original plugin labels and options in BUILD files), with file, line and the new
-  equivalent. Read from the source; nothing is imported or run.
+- `report(paths)`: every original name a suite uses (imports, `target.<method>` and `target_init.<method>` calls,
+  `requires_capabilities`, the original fixtures, the original plugin labels and options in BUILD files), with file,
+  line and the new equivalent. Read from the source; nothing is imported or run.
 - `write_target(options, out)`: the target file the layer generates from the original options, written as a
   project's starting point, with a `.env.example` for the values it still needs.
 """
@@ -61,6 +61,7 @@ METHODS = {
     "get_ip": "target.platform.ip()",
     "get_gateway": "target.platform.gateway()",
 }
+TARGET_FIXTURES = ("target", "target_init")
 CAPABILITIES = {"exec": "command", "file_transfer": "files", "sftp": "files", "ssh": "shell", "restart": "platform"}
 FIXTURES = {
     "docker_configuration": "the platform role's settings in the target file",
@@ -123,8 +124,13 @@ def _python_uses(path: Path) -> list[Use]:
 
 def _call_uses(path: Path, node: ast.Call) -> list[Use]:
     func = node.func
-    if isinstance(func, ast.Attribute) and func.attr in METHODS and _named(func.value, "target"):
-        return [Use(str(path), node.lineno, f"target.{func.attr}()", METHODS[func.attr])]
+    if (
+        isinstance(func, ast.Attribute)
+        and func.attr in METHODS
+        and isinstance(func.value, ast.Name)
+        and func.value.id in TARGET_FIXTURES
+    ):
+        return [Use(str(path), node.lineno, f"{func.value.id}.{func.attr}()", METHODS[func.attr])]
     if (isinstance(func, ast.Attribute) and func.attr == "requires_capabilities") or _named(
         func, "requires_capabilities"
     ):

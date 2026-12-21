@@ -53,6 +53,12 @@ def test_report_names_each_original_use_with_its_replacement(tmp_path, capsys):
     assert "target.command" not in out.split("->")[0]  # the new-style test is not reported
 
 
+def test_report_names_calls_through_target_init(tmp_path, capsys):
+    (tmp_path / "test_init.py").write_text("def test_init(target_init):\n    target_init.execute('ls')\n")
+    assert main(["compat", "report", str(tmp_path)]) == 0
+    assert "target_init.execute()  ->  target.command.exec(cmd)" in capsys.readouterr().out
+
+
 def test_a_migrated_suite_has_nothing_left(tmp_path, capsys):
     (tmp_path / "test_new.py").write_text("def test_new(target):\n    target.command.exec('ls')\n")
     assert main(["compat", "report", str(tmp_path)]) == 0
