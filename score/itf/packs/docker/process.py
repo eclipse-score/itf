@@ -17,10 +17,11 @@ from __future__ import annotations
 import logging
 import os
 import shlex
+import signal
 import threading
 import time
 
-from score.itf.core.process import AsyncProcess
+from score.itf.core.process import SignalledAsyncProcess, kill_process_group_command
 
 from .command import Platform
 
@@ -29,8 +30,9 @@ class _DockerProcessTimeout(RuntimeError):
     pass
 
 
-class DockerAsyncProcess(AsyncProcess):
-    """A command started with the Docker exec API; signals go by the PID the wrapper shell printed."""
+class DockerAsyncProcess(SignalledAsyncProcess):
+    """A command started with the Docker exec API; signals go by the PID the wrapper shell printed,
+    to its whole process group when it leads one, so the command's children go down with it."""
 
     def __init__(self, platform: Platform, exec_id: str, pid: int, output_thread, output: list[str], output_bytes):
         self._platform = platform
@@ -39,7 +41,6 @@ class DockerAsyncProcess(AsyncProcess):
         self._output_thread = output_thread
         self._output = output
         self._output_bytes = output_bytes
-        self._logger = logging.getLogger(f"async_exec.{pid}")
 
     def _inspect(self) -> dict:
         return self._platform.client().api.exec_inspect(self.exec_id)
@@ -64,18 +65,8 @@ class DockerAsyncProcess(AsyncProcess):
         self._output_thread.join()
         return self.get_exit_code()
 
-    def stop(self) -> int:
-        self._platform.container.exec_run(["/bin/sh", "-c", f"kill {self._pid}"])
-        for _ in range(5):
-            time.sleep(1)
-            if not self.is_running():
-                break
-        if self.is_running():
-            self._logger.error("Process with PID [%s] did not terminate properly, sending SIGKILL.", self._pid)
-            self._platform.container.exec_run(["/bin/sh", "-c", f"kill -9 {self._pid}"])
-            self.wait()
-        self._output_thread.join()
-        return self.get_exit_code()
+    def _send_signal(self, sig: signal.Signals) -> None:
+        self._platform.container.exec_run(["/bin/sh", "-c", kill_process_group_command(self._pid, sig)])
 
     def get_output(self) -> str:
         return "\n".join(self._output) + ("\n" if self._output else "")
