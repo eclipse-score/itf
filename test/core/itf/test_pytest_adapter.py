@@ -96,6 +96,26 @@ def test_a_target_file_given_on_the_command_line_builds_the_target(pytester):
     assert kv_parts.EVENTS[-1] == "store closed"
 
 
+def test_a_run_stopped_by_pytest_exit_finalizes_session_fixtures_before_the_session_closes(pytester):
+    project(pytester)
+    pytester.makepyfile(
+        test_it="""
+import kv_parts
+import pytest
+
+@pytest.fixture(scope="session")
+def resource(target):
+    yield target.store
+    kv_parts.EVENTS.append("fixture finalized")
+
+def test_stops(resource):
+    pytest.exit("stop")
+"""
+    )
+    pytester.runpytest("--itf-target=target.yaml")
+    assert kv_parts.EVENTS[-2:] == ["fixture finalized", "store closed"]
+
+
 def test_the_ini_option_configures_the_target_file(pytester):
     project(pytester, ini="[pytest]\nitf_target = target.yaml\n")
     pytester.runpytest().assert_outcomes(passed=2, deselected=1)

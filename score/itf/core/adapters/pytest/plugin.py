@@ -386,6 +386,9 @@ def _show_close_problems(config, itf_session) -> None:
         _show(config, problems)
 
 
+# trylast: pytest's own pytest_sessionfinish finalizes the fixtures a stopped run (Ctrl-C, pytest.exit) left active,
+# and they still use the target.
+@pytest.hookimpl(trylast=True)
 def pytest_sessionfinish(session):
     config = session.config
     itf_session = getattr(config, "_itf_session", None)
