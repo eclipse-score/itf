@@ -21,6 +21,8 @@ from __future__ import annotations
 import logging
 import os
 import shutil
+import signal
+import threading
 from pathlib import Path
 from types import ModuleType
 
@@ -226,6 +228,24 @@ def _run_dir(config) -> Path:
     return Path(str(config.rootpath)) / "itf-run"
 
 
+def _unwind_on_sigterm(config, itf_session) -> None:
+    """End the run on SIGTERM as on Ctrl-C, so fixtures and target are torn down.
+
+    Bazel sends SIGTERM on a test timeout and on Ctrl-C. Its default action skips the unwind and leaves behind what
+    is no host process: a container and its network, a lock on a board. A handler the project installed stays.
+    """
+    if threading.current_thread() is not threading.main_thread() or signal.getsignal(signal.SIGTERM) != signal.SIG_DFL:
+        return
+
+    def end_run(_signalnum, _frame):
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)  # a repeated signal must not cut the teardown short
+        if itf_session.phase not in ("closing", "closed"):
+            raise KeyboardInterrupt("ended by SIGTERM")
+
+    signal.signal(signal.SIGTERM, end_run)
+    config.add_cleanup(lambda: signal.signal(signal.SIGTERM, signal.SIG_DFL))
+
+
 @pytest.hookimpl(trylast=True)
 def pytest_configure(config):
     config._itf_session = None
@@ -250,6 +270,7 @@ def pytest_configure(config):
         bring_up_attempts=config.getoption("itf_bring_up_attempts"),
     )
     config._itf_session = session
+    _unwind_on_sigterm(config, session)
     config.hook.pytest_itf_session_created(config=config, session=session, contributors=contributors)
     try:
         session.resolve()
@@ -386,9 +407,14 @@ def _show_close_problems(config, itf_session) -> None:
         _show(config, problems)
 
 
+@pytest.hookimpl(wrapper=True, trylast=True)
 def pytest_sessionfinish(session):
-    config = session.config
-    itf_session = getattr(config, "_itf_session", None)
-    if itf_session is not None:
-        itf_session.close()
-        _show_close_problems(config, itf_session)
+    # After an interrupt pytest tears the fixtures down in this hook: they need the target, so it closes after them.
+    try:
+        return (yield)
+    finally:
+        config = session.config
+        itf_session = getattr(config, "_itf_session", None)
+        if itf_session is not None:
+            itf_session.close()
+            _show_close_problems(config, itf_session)
